@@ -80,6 +80,39 @@ proximo_caractere:
     js erro_arquivos
     jz fim_leitura
     movzx r14d, byte [byte_arq]
+    ; retira o prefixo do primeiro byte e conta as continuacoes
+    cmp r14d, 0x80
+    jb grava_caractere
+    cmp r14d, 0xe0
+    jb dois_bytes
+    cmp r14d, 0xf0
+    jb tres_bytes
+    and r14d, 0x07
+    mov r15d, 3
+    jmp continuacao
+tres_bytes:
+    and r14d, 0x0f
+    mov r15d, 2
+    jmp continuacao
+dois_bytes:
+    and r14d, 0x1f
+    mov r15d, 1
+continuacao:
+    lea rax, [byte_arq]
+    push rax
+    push r12
+    call le_byte_arquivo
+    add rsp, 16
+    cmp rax, 1
+    jne erro_arquivos
+    ; cada continuacao acrescenta seis bits ao valor acumulado
+    movzx eax, byte [byte_arq]
+    and eax, 0x3f
+    shl r14d, 6
+    or r14d, eax
+    dec r15d
+    jnz continuacao
+
 grava_caractere:
     lea rax, [buffer_hex]
     push rax
@@ -248,7 +281,7 @@ gera_string_hexadecimal:
     mov rdx, rax
     shr rdx, cl
     and edx, 15
-    cmp dl, 10
+    cmp dl, 9
     jbe .decimal
     add dl, 'A' - 10
     jmp .guarda
