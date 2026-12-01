@@ -1,0 +1,133 @@
+global _start
+default rel
+
+section .data
+    msg_entrada db "Digite o nome do arquivo de entrada: ", 0
+    msg_saida   db "Digite o nome do arquivo de saida: ", 0
+    msg_erro    db "Falha ao ler os nomes ou processar os arquivos.", 10, 0
+
+section .bss
+    nome_entrada resb 4097
+    nome_saida   resb 4097
+    byte_arq     resb 1
+    buffer_hex   resb 20
+
+section .text
+
+; o chamador empilha os argumentos do ultimo para o primeiro
+; cada argumento ocupa oito bytes e o chamador limpa a pilha
+_start:
+    lea rax, [msg_entrada]
+    push rax
+    call escreve_string
+    add rsp, 8
+    test rax, rax
+    js erro
+
+    push 4097
+    lea rax, [nome_entrada]
+    push rax
+    call le_string
+    add rsp, 16
+    test rax, rax
+    jle erro
+    cmp rax, 4096
+    jae erro
+
+    lea rax, [msg_saida]
+    push rax
+    call escreve_string
+    add rsp, 8
+    test rax, rax
+    js erro
+
+    push 4097
+    lea rax, [nome_saida]
+    push rax
+    call le_string
+    add rsp, 16
+    test rax, rax
+    jle erro
+    cmp rax, 4096
+    jae erro
+
+sucesso:
+    xor edi, edi
+    jmp sair
+erro:
+    lea rax, [msg_erro]
+    push rax
+    call escreve_string
+    add rsp, 8
+    mov edi, 1
+sair:
+    mov eax, 60
+    syscall
+
+; le_string(buffer, tam_max) reserva o ultimo byte para o zero
+le_string:
+    mov r8, [rsp + 8]
+    mov r9, [rsp + 16]
+    xor r10d, r10d
+    test r9, r9
+    jle .vazio
+    dec r9
+.proximo:
+    cmp r10, r9
+    jae .fim
+    xor eax, eax
+    xor edi, edi
+    lea rsi, [r8 + r10]
+    mov edx, 1
+    syscall
+    cmp rax, -4
+    je .proximo
+    test rax, rax
+    js .retorna_erro
+    jz .fim
+    cmp byte [rsi], 10
+    je .fim
+    inc r10
+    jmp .proximo
+.fim:
+    mov byte [r8 + r10], 0
+.vazio:
+    mov rax, r10
+    ret
+.retorna_erro:
+    mov byte [r8 + r10], 0
+    ret
+
+; escreve_string(buffer) usa o descritor da saida padrao
+escreve_string:
+    mov edi, 1
+    mov rsi, [rsp + 8]
+    jmp escreve_texto
+
+; entrada interna: rdi contem o descritor e rsi aponta para o texto
+escreve_texto:
+    xor edx, edx
+.conta:
+    cmp byte [rsi + rdx], 0
+    je .grava
+    inc rdx
+    jmp .conta
+.grava:
+    test rdx, rdx
+    jz .fim
+.tenta:
+    mov eax, 1
+    syscall
+    cmp rax, -4
+    je .tenta
+    test rax, rax
+    jle .erro
+    add rsi, rax
+    sub rdx, rax
+    jmp .grava
+.erro:
+    mov rax, -1
+    ret
+.fim:
+    xor eax, eax
+    ret
