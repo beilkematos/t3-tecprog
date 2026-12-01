@@ -79,13 +79,21 @@ proximo_caractere:
     test rax, rax
     js erro_arquivos
     jz fim_leitura
-    mov eax, 1
-    mov rdi, r13
-    lea rsi, [byte_arq]
-    mov edx, 1
-    syscall
-    cmp rax, 1
-    jne erro_arquivos
+    movzx r14d, byte [byte_arq]
+grava_caractere:
+    lea rax, [buffer_hex]
+    push rax
+    push r14
+    call gera_string_hexadecimal
+    add rsp, 16
+
+    lea rax, [buffer_hex]
+    push rax
+    push r13
+    call grava_string_arquivo
+    add rsp, 16
+    test rax, rax
+    js erro_arquivos
     jmp proximo_caractere
 
 fim_leitura:
@@ -216,4 +224,41 @@ le_byte_arquivo:
     syscall
     cmp rax, -4
     je .tenta
+    ret
+
+; grava_string_arquivo(descritor, buffer) inclui o lf e para no zero
+grava_string_arquivo:
+    mov rdi, [rsp + 8]
+    mov rsi, [rsp + 16]
+    jmp escreve_texto
+
+; gera_string_hexadecimal(valor, buffer) escreve pelo menos um digito
+gera_string_hexadecimal:
+    mov rax, [rsp + 8]
+    mov rdi, [rsp + 16]
+    mov byte [rdi], '0'
+    mov byte [rdi + 1], 'x'
+    ; o bit mais alto indica qual grupo de quatro bits vem primeiro
+    xor ecx, ecx
+    test rax, rax
+    jz .digitos
+    bsr rcx, rax
+    and ecx, -4
+.digitos:
+    mov rdx, rax
+    shr rdx, cl
+    and edx, 15
+    cmp dl, 10
+    jbe .decimal
+    add dl, 'A' - 10
+    jmp .guarda
+.decimal:
+    add dl, '0'
+.guarda:
+    mov [rdi + 2], dl
+    inc rdi
+    sub ecx, 4
+    jns .digitos
+    mov byte [rdi + 2], 10
+    mov byte [rdi + 3], 0
     ret
