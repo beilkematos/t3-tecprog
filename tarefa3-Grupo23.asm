@@ -51,6 +51,64 @@ _start:
     cmp rax, 4096
     jae erro
 
+    ; r12 e r13 guardam os descritores ate o fechamento
+    push 0
+    lea rax, [nome_entrada]
+    push rax
+    call abre_arquivo
+    add rsp, 16
+    test rax, rax
+    js erro
+    mov r12, rax
+
+    push 577
+    lea rax, [nome_saida]
+    push rax
+    call abre_arquivo
+    add rsp, 16
+    test rax, rax
+    js erro_so_entrada
+    mov r13, rax
+
+proximo_caractere:
+    lea rax, [byte_arq]
+    push rax
+    push r12
+    call le_byte_arquivo
+    add rsp, 16
+    test rax, rax
+    js erro_arquivos
+    jz fim_leitura
+    mov eax, 1
+    mov rdi, r13
+    lea rsi, [byte_arq]
+    mov edx, 1
+    syscall
+    cmp rax, 1
+    jne erro_arquivos
+    jmp proximo_caractere
+
+fim_leitura:
+    xor ebx, ebx
+    jmp fecha_saida
+erro_arquivos:
+    mov ebx, 1
+fecha_saida:
+    push r13
+    call fecha_arquivo
+    add rsp, 8
+    test rax, rax
+    jns fecha_entrada
+erro_so_entrada:
+    mov ebx, 1
+fecha_entrada:
+    push r12
+    call fecha_arquivo
+    add rsp, 8
+    test rax, rax
+    js erro
+    test ebx, ebx
+    jnz erro
 sucesso:
     xor edi, edi
     jmp sair
@@ -130,4 +188,32 @@ escreve_texto:
     ret
 .fim:
     xor eax, eax
+    ret
+
+; abre_arquivo(nome, modo) devolve o descritor ou um erro negativo
+abre_arquivo:
+    mov eax, 2
+    mov rdi, [rsp + 8]
+    mov rsi, [rsp + 16]
+    mov edx, 438
+    syscall
+    ret
+
+; fecha_arquivo(descritor)
+fecha_arquivo:
+    mov eax, 3
+    mov rdi, [rsp + 8]
+    syscall
+    ret
+
+; le_byte_arquivo(descritor, destino) devolve zero no fim do arquivo
+le_byte_arquivo:
+    mov rdi, [rsp + 8]
+    mov rsi, [rsp + 16]
+    mov edx, 1
+.tenta:
+    xor eax, eax
+    syscall
+    cmp rax, -4
+    je .tenta
     ret
